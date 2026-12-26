@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Data + outputs
+data/
+model_weights/
+experiments/
+Experements/*
+!Experements/load_data.py
+!Experements/__init__.py
+fig_results/
+*.pth
+*.pt
+*.ckpt
+
+# Kaggle / Colab
+kaggle.json
+.kaggle/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
