@@ -148,6 +148,8 @@ Select the corresponding file under `config/vaihingen/` or `config/potsdam/`.
 | `triglformer_nowindowglobal.py` | Window-based global branch removed |
 | `unetformer.py` | UNetFormer baseline |
 
+**Reproducibility.** Results may vary across runs due to randomness during training or differences in the data split, especially when samples are assigned to subsets at random.
+
 ## Acknowledgments
 
 This project builds on [GeoSeg](https://github.com/WangLibo1995/GeoSeg), the original implementation of **UNetFormer** by Wang et al. We adapted the UNetFormer model components, dataset processing, losses and evaluation utilities for TriGLFormer. Please cite the original work when using these components:
