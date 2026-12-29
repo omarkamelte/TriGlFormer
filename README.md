@@ -1,5 +1,7 @@
 # TriGLFormer
 
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/omarkamelte/TriGlFormer/blob/main/TriGLFormer_Colab.ipynb)
+
 TriGLFormer is a semantic segmentation model for high-resolution aerial images. The decoder combines local features, window-based attention and a Mamba state-space branch. This repository contains the model implementations, dataset loaders, patch preparation tools and experiment configurations for ISPRS Vaihingen and Potsdam.
 
 ## Installation
@@ -148,7 +150,7 @@ Select the corresponding file under `config/vaihingen/` or `config/potsdam/`.
 | `triglformer_nowindowglobal.py` | Window-based global branch removed |
 | `unetformer.py` | UNetFormer baseline |
 
-The optional Vaihingen VMamba variant uses `triglformerv.py` and the VMamba-Tiny pretrained weights `Omar/vssm1_tiny_0230s_ckpt_epoch_264.pth`. The configuration files define experiment components. This release does not include standalone training or benchmark evaluation commands.
+Use [TriGLFormer_Colab.ipynb](TriGLFormer_Colab.ipynb) to train or evaluate any configuration above. Select a GPU runtime, provide the dataset directory or ZIP and choose a model. For a private checkout, upload the GitHub source ZIP to Colab and set `CODE_ZIP`. Evaluation accepts a matching `.pth` state dictionary and test data alone. Training exports best and final weights, validation history and test metrics. Both saved files contain model parameters only.
 
 ## Acknowledgments
 
