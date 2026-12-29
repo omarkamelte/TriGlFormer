@@ -4,15 +4,52 @@ TriGLFormer is a semantic segmentation model for high-resolution aerial images. 
 
 ## Installation
 
-The reference environment used Linux x86-64, CPython 3.12.13, PyTorch 2.10.0+cu128, CUDA 12.8 (PyTorch runtime) and the C++11 ABI enabled. Use an NVIDIA GPU with a compatible driver. The compiled extensions below target this environment.
+| Component | Reference environment |
+| --- | --- |
+| Python | **CPython 3.12.13** (the supplied wheels require CPython 3.12) |
+| Platform | Linux x86-64 |
+| PyTorch | 2.10.0+cu128 |
+| CUDA runtime reported by PyTorch | 12.8 |
+| C++11 ABI | Enabled |
+| GPU observed in a reference run | NVIDIA L4 |
+| Extensions | causal-conv1d 1.6.1 and mamba-ssm 2.3.1 |
 
-Run from the repository root in a fresh Python 3.12 environment:
+### 1. Prepare Python and PyTorch
+
+In Colab, select a GPU runtime and check the existing environment first. Run shell commands in a `%%bash` cell or prefix individual commands with `!`. Skip the PyTorch installation if the versions already match. Changing pip does not change the Python interpreter.
+
+```python
+import sys
+print(sys.version)
+assert sys.version_info[:2] == (3, 12), "Select a CPython 3.12 runtime"
+```
+
+For a local Linux installation, create a dedicated environment from the repository root:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
+conda create -n triglformer python=3.12.13 pip -y
+conda activate triglformer
+```
+
+If needed, install PyTorch and torchvision from the [official CUDA 12.8 package index](https://download.pytorch.org/whl/cu128). In Colab, restart the session after replacing PyTorch.
+
+```bash
 python -m pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu128
+```
+
+Check compatibility before installing the compiled extensions:
+
+```python
+import torch
+print(torch.__version__, torch.version.cuda, torch.cuda.is_available())
+assert torch.__version__.split("+")[0] == "2.10.0"
+assert torch.version.cuda == "12.8" and torch.cuda.is_available()
+assert torch.compiled_with_cxx11_abi()
+```
+
+### 2. Install dependencies and the two custom wheels
+
+```bash
 python -m pip install -r requirements.txt albumentations==1.3.1 fvcore gdown
 ```
 
@@ -48,7 +85,14 @@ assert logits.shape == (1, 6, 512, 512)
 
 ## Data preparation
 
-Obtain the imagery and labels from the ISPRS benchmark under its terms of use. Organize raw tiles by split before generating patches. Keep each image paired with its corresponding ground truth. Use eroded masks for evaluation.
+The [official ISPRS benchmark page](https://www.isprs.org/resources/datasets/benchmarks/urbansemlab/Default.aspx) provides the download password and terms of use. Download the imagery and reference labels from the links below.
+
+| Dataset | Official data | Description |
+| --- | --- | --- |
+| Vaihingen | [Download archive](https://seafile.projekt.uni-hannover.de/f/6a06a837b1f349cfa749/) | [ISPRS Vaihingen](https://www.isprs.org/resources/datasets/benchmarks/UrbanSemLab/2d-sem-label-vaihingen.aspx) |
+| Potsdam | [Download archive](https://seafile.projekt.uni-hannover.de/f/429be50cc79d423ab6c4/) | [ISPRS Potsdam](https://www.isprs.org/resources/datasets/benchmarks/UrbanSemLab/2d-sem-label-potsdam.aspx) |
+
+Organize raw tiles by split before generating patches. Keep each image paired with its corresponding ground truth. Use eroded masks for evaluation.
 
 ```text
 data/<dataset>/
@@ -60,18 +104,36 @@ data/<dataset>/
 └── test/{images_1024,masks_1024}/     # generated
 ```
 
-For Vaihingen, run the following commands in Bash. For Potsdam, set `dataset=potsdam` and `flags=(--rgb-image)` before setting `root` and running the two Python commands.
+The commands below only generate patches. The splitter uses `--mode val` for evaluation preprocessing.
+
+### Vaihingen
 
 ```bash
-dataset=vaihingen
-flags=()
-root="data/$dataset"
-python "tools/${dataset}_patch_split.py" --img-dir "$root/train_images" --mask-dir "$root/train_masks" \
-  --output-img-dir "$root/train/images_1024" --output-mask-dir "$root/train/masks_1024" \
-  --mode train --split-size 1024 --stride 512 "${flags[@]}"
-python "tools/${dataset}_patch_split.py" --img-dir "$root/test_images" --mask-dir "$root/test_masks_eroded" \
-  --output-img-dir "$root/test/images_1024" --output-mask-dir "$root/test/masks_1024" \
-  --mode val --split-size 1024 --stride 1024 --eroded "${flags[@]}"
+python tools/vaihingen_patch_split.py \
+  --img-dir data/vaihingen/train_images --mask-dir data/vaihingen/train_masks \
+  --output-img-dir data/vaihingen/train/images_1024 --output-mask-dir data/vaihingen/train/masks_1024 \
+  --mode train --split-size 1024 --stride 512
+
+python tools/vaihingen_patch_split.py \
+  --img-dir data/vaihingen/test_images --mask-dir data/vaihingen/test_masks_eroded \
+  --output-img-dir data/vaihingen/test/images_1024 --output-mask-dir data/vaihingen/test/masks_1024 \
+  --mode val --split-size 1024 --stride 1024 --eroded
+```
+
+### Potsdam
+
+Use the RGB imagery. The `--rgb-image` option selects files ending in `_RGB.tif`. Without this option the splitter expects `_IRRG.tif`.
+
+```bash
+python tools/potsdam_patch_split.py \
+  --img-dir data/potsdam/train_images --mask-dir data/potsdam/train_masks \
+  --output-img-dir data/potsdam/train/images_1024 --output-mask-dir data/potsdam/train/masks_1024 \
+  --mode train --split-size 1024 --stride 512 --rgb-image
+
+python tools/potsdam_patch_split.py \
+  --img-dir data/potsdam/test_images --mask-dir data/potsdam/test_masks_eroded \
+  --output-img-dir data/potsdam/test/images_1024 --output-mask-dir data/potsdam/test/masks_1024 \
+  --mode val --split-size 1024 --stride 1024 --eroded --rgb-image
 ```
 
 ## Experiment configurations
@@ -87,12 +149,6 @@ Select the corresponding file under `config/vaihingen/` or `config/potsdam/`.
 | `unetformer.py` | UNetFormer baseline |
 
 The optional Vaihingen VMamba variant uses `triglformerv.py` and the VMamba-Tiny pretrained weights `Omar/vssm1_tiny_0230s_ckpt_epoch_264.pth`. The configuration files define experiment components. This release does not include standalone training or benchmark evaluation commands.
-
-### Validation and testing
-
-The default validation loader reads the test directory. The reference Vaihingen evaluation includes tile 30 alongside the 17 test tiles. The Potsdam reference test directory contains 14 tiles. When validation scores from these directories determine checkpoint selection, the resulting scores are not independent holdout estimates.
-
-For a separate validation protocol, prepare a disjoint validation directory, set the validation dataset's `data_root` explicitly and exclude those tiles from testing. Record the split and checkpoint selection rule with the results.
 
 ## Acknowledgments
 
